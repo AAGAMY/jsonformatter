@@ -17,6 +17,7 @@
   --mono:ui-monospace,"Cascadia Code","Cascadia Mono","SF Mono",Consolas,"Liberation Mono",Menlo,monospace;
   --sans:"Segoe UI",system-ui,-apple-system,Tahoma,"Noto Sans Arabic",Arial,sans-serif;
   --radius:12px; --shadow:0 1px 2px rgba(16,24,40,.04),0 2px 10px rgba(16,24,40,.05);
+  --mark:#fde68a; --mark-cur:#f59e0b;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
@@ -26,7 +27,7 @@
     --accent:#818cf8; --accent-hover:#a5b4fc; --accent-fg:#0e1117; --accent-soft:#1e2140;
     --ok:#34d399; --ok-soft:#0f2a20; --err:#f87171; --err-soft:#2a1517;
     --c-key:#c4b5fd; --c-str:#86efac; --c-num:#fdba74; --c-bool:#93c5fd; --c-null:#7b8494; --c-punc:#94a3b8;
-    --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+    --shadow:0 1px 2px rgba(0,0,0,.3); --mark:rgba(250,204,21,.32); --mark-cur:#fbbf24; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
@@ -35,7 +36,7 @@
   --accent:#818cf8; --accent-hover:#a5b4fc; --accent-fg:#0e1117; --accent-soft:#1e2140;
   --ok:#34d399; --ok-soft:#0f2a20; --err:#f87171; --err-soft:#2a1517;
   --c-key:#c4b5fd; --c-str:#86efac; --c-num:#fdba74; --c-bool:#93c5fd; --c-null:#7b8494; --c-punc:#94a3b8;
-  --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --mark:rgba(250,204,21,.32); --mark-cur:#fbbf24; color-scheme:dark;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -103,6 +104,24 @@ html[dir="rtl"] textarea:placeholder-shown{direction:rtl;text-align:right;font-f
 .n-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .n-hint{color:var(--muted);font-size:12.5px}
 .n-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+
+/* Search */
+.search-bar{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.search-field{flex:1 1 200px;min-width:150px;display:flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--border-strong);border-radius:8px;padding:0 4px 0 8px;height:32px}
+.search-field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.search-field input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:13px;height:100%;padding:0}
+.search-field input::placeholder{color:var(--faint)}
+.search-field svg{flex:none;color:var(--faint)}
+.search-field .xs{padding:1px 6px;font-size:14px;line-height:1}
+.search-count{font-size:12px;color:var(--muted);white-space:nowrap;min-width:48px;text-align:center}
+.search-count.none{color:var(--err)}
+.search-nav{display:inline-flex;gap:2px}
+.search-nav button{padding:4px 8px;font-size:11px}
+.search-nav button:disabled{opacity:.4;cursor:default;background:transparent}
+.search-hint{flex-basis:100%;font-size:11.5px;color:var(--muted)}
+mark{background:var(--mark);color:inherit;border-radius:2px;padding:0}
+mark.cur{background:var(--mark-cur);color:#111;box-shadow:0 0 0 1px var(--mark-cur)}
+mark.cur *{color:#111}
 
 /* Output */
 .views{position:relative;flex:1;min-height:0;background:var(--panel-2)}
@@ -248,6 +267,26 @@ td.nested{color:var(--muted)}
         <button id="copyBtn" class="ghost sm" type="button" data-i18n="copy"></button>
         <button id="downloadBtn" class="ghost sm" type="button" data-i18n="download"></button>
       </div>
+    </div>
+    <div class="search-bar" role="search">
+      <div class="search-field">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="searchInput" type="text" dir="auto" autocomplete="off" spellcheck="false" data-i18n-ph="searchPh" aria-label="Search">
+        <button id="searchClear" class="ghost xs" type="button" data-i18n-title="clearSearch" hidden>×</button>
+      </div>
+      <select id="searchScope" aria-label="Search scope">
+        <option value="all" data-i18n="scopeAll"></option>
+        <option value="key" data-i18n="scopeKey"></option>
+        <option value="value" data-i18n="scopeValue"></option>
+      </select>
+      <label class="opt check"><input type="checkbox" id="searchExact"><span data-i18n="exact"></span></label>
+      <button id="searchBtn" class="primary sm" type="button" data-i18n="search"></button>
+      <span id="searchCount" class="search-count" aria-live="polite"></span>
+      <span class="search-nav">
+        <button id="searchPrev" class="ghost" type="button" data-i18n-title="prev" disabled>▲</button>
+        <button id="searchNext" class="ghost" type="button" data-i18n-title="next" disabled>▼</button>
+      </span>
+      <div id="searchHint" class="search-hint" hidden></div>
     </div>
     <div class="views">
       <div class="view" id="textView" dir="ltr">
@@ -734,18 +773,50 @@ const JSONTool = (() => {
   }
 
   const escapeHTML = s => s.replace(/[&<>"]/g, c => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'));
+  // ---- search ----
+  const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /** Returns fn(str) -> [[start, end], ...] of case-insensitive matches, or null for an empty query. */
+  function makeMatcher(q, exact) {
+    if (!q) return null;
+    const re = new RegExp(exact ? '^' + escapeRegExp(q) + '$' : escapeRegExp(q), 'giu');
+    return str => {
+      const r = [];
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(str))) {
+        if (!m[0].length) { re.lastIndex++; continue; }
+        r.push([m.index, m.index + m[0].length]);
+      }
+      return r;
+    };
+  }
+  /** Escapes str to HTML, wrapping the given ranges in <mark>. */
+  function markText(str, ranges) {
+    let out = '', last = 0;
+    for (const [a, b] of ranges) { out += escapeHTML(str.slice(last, a)) + '<mark>' + escapeHTML(str.slice(a, b)) + '</mark>'; last = b; }
+    return out + escapeHTML(str.slice(last));
+  }
+
   const HL = /("(?:[^"\\\n]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false)\b|\b(null)\b|([{}\[\]])/g;
-  function highlightJSON(s) {
+  /** Syntax-highlights JSON text; optionally marks search hits in keys and/or values (scope: all|key|value). */
+  function highlightJSON(s, matcher, scope = 'all') {
+    const inKeys = !!matcher && scope !== 'value', inValues = !!matcher && scope !== 'key';
+    const tok = (cls, text, active, quoted) => {
+      if (active) {
+        const inner = quoted ? text.slice(1, -1) : text;
+        const r = matcher(inner);
+        if (r.length) return '<span class="' + cls + '">' + (quoted ? '"' : '') + markText(inner, r) + (quoted ? '"' : '') + '</span>';
+      }
+      return '<span class="' + cls + '">' + escapeHTML(text) + '</span>';
+    };
     let out = '', last = 0, m;
     HL.lastIndex = 0;
     while ((m = HL.exec(s))) {
       if (m.index > last) out += escapeHTML(s.slice(last, m.index));
-      if (m[1] !== undefined) out += m[2] !== undefined
-        ? '<span class="k">' + escapeHTML(m[1]) + '</span>' + m[2]
-        : '<span class="s">' + escapeHTML(m[1]) + '</span>';
-      else if (m[3] !== undefined) out += '<span class="n">' + m[3] + '</span>';
-      else if (m[4] !== undefined) out += '<span class="b">' + m[4] + '</span>';
-      else if (m[5] !== undefined) out += '<span class="nl">null</span>';
+      if (m[1] !== undefined) out += m[2] !== undefined ? tok('k', m[1], inKeys, true) + m[2] : tok('s', m[1], inValues, true);
+      else if (m[3] !== undefined) out += tok('n', m[3], inValues, false);
+      else if (m[4] !== undefined) out += tok('b', m[4], inValues, false);
+      else if (m[5] !== undefined) out += tok('nl', 'null', inValues, false);
       else out += '<span class="p">' + m[6] + '</span>';
       last = HL.lastIndex;
     }
@@ -776,7 +847,8 @@ const JSONTool = (() => {
     JNum, ParseError, ConvertError,
     parse: text => run(text, false).value,
     repair: text => run(text, true),
-    serialize, sortDeep, toYAML, toCSV, toXML, stats, highlightJSON, escapeHTML, lineCol, byteLength, childPath
+    serialize, sortDeep, toYAML, toCSV, toXML, stats, highlightJSON, escapeHTML, lineCol, byteLength, childPath,
+    makeMatcher, markText, isContainer
   };
 })();
 if (typeof module !== 'undefined') module.exports = JSONTool;
@@ -838,7 +910,11 @@ const I18N = {
     err_expectedCommaArr: 'متوقع "," أو "]" بعد العنصر',
     err_trailingComma: 'فاصلة زائدة قبل القوس الختامي',
     err_trailingData: 'يوجد محتوى إضافي بعد نهاية الـ JSON',
-    err_tooDeep: 'التداخل عميق جداً ولا يمكن معالجته'
+    err_tooDeep: 'التداخل عميق جداً ولا يمكن معالجته',
+    searchPh: 'ابحث بالمفتاح أو القيمة…', scopeAll: 'المفتاح والقيمة', scopeKey: 'المفتاح فقط', scopeValue: 'القيمة فقط',
+    exact: 'مطابقة تامة', search: 'بحث', clearSearch: 'مسح البحث', prev: 'النتيجة السابقة', next: 'النتيجة التالية',
+    noMatches: 'لا توجد نتائج', nothingToSearch: 'لا توجد نتيجة للبحث فيها بعد',
+    plainHint: 'في صيغة {fmt} يتم البحث في النص كاملاً (التمييز بين المفتاح والقيمة متاح في JSON والشجرة والجدول).'
   },
   en: {
     title: 'JSON Formatter',
@@ -888,7 +964,11 @@ const I18N = {
     err_expectedCommaArr: 'Expected "," or "]" after array element',
     err_trailingComma: 'Trailing comma before closing bracket',
     err_trailingData: 'Unexpected content after the end of JSON',
-    err_tooDeep: 'Nesting is too deep to process'
+    err_tooDeep: 'Nesting is too deep to process',
+    searchPh: 'Search by key or value…', scopeAll: 'Keys & values', scopeKey: 'Keys only', scopeValue: 'Values only',
+    exact: 'Exact match', search: 'Search', clearSearch: 'Clear search', prev: 'Previous match', next: 'Next match',
+    noMatches: 'No matches', nothingToSearch: 'Nothing to search yet',
+    plainHint: 'In {fmt} the whole text is searched (key/value filtering works in JSON, Tree and Table).'
   }
 };
 
@@ -924,7 +1004,8 @@ const state = {
   mode: 'format', fmt: 'json',
   data: undefined, shown: undefined, st: null, output: '', outLines: 0, inBytes: 0, convertError: null,
   error: null, notice: null, undo: null, status: 'idle', fileName: null,
-  textDirty: false, treeDirty: false, tableDirty: false, openDepth: 2
+  textDirty: false, treeDirty: false, tableDirty: false, openDepth: 2,
+  search: null, hits: [], hitIdx: -1, treeInfo: null
 };
 
 const els = {
@@ -932,7 +1013,9 @@ const els = {
   inputPanel: $('inputPanel'), outputPanel: $('outputPanel'), outText: $('outText'), outGutter: $('outGutter'),
   textView: $('textView'), treeView: $('treeView'), tree: $('tree'), tableView: $('tableView'), placeholder: $('placeholder'),
   stats: $('stats'), pathBar: $('pathBar'), pathText: $('pathText'), toast: $('toast'),
-  indentSel: $('indentSel'), sortChk: $('sortChk'), fmtSel: $('fmtSel'), fileInput: $('fileInput')
+  indentSel: $('indentSel'), sortChk: $('sortChk'), fmtSel: $('fmtSel'), fileInput: $('fileInput'),
+  searchInput: $('searchInput'), searchScope: $('searchScope'), searchExact: $('searchExact'), searchCount: $('searchCount'),
+  searchHint: $('searchHint'), searchClear: $('searchClear'), searchPrev: $('searchPrev'), searchNext: $('searchNext')
 };
 
 // ---------- small helpers ----------
@@ -1134,6 +1217,7 @@ function renderOutput() {
     els.stats.textContent = '';
     els.pathBar.hidden = true;
     state.textDirty = state.treeDirty = state.tableDirty = false;
+    refreshHits();
     return;
   }
   state.convertError = null;
@@ -1153,10 +1237,11 @@ function renderOutput() {
 }
 
 function renderActiveView() {
-  if (state.shown === undefined) return;
+  if (state.shown === undefined) { refreshHits(); return; }
   if (state.view === 'text' && state.textDirty) renderText();
   else if (state.view === 'tree' && state.treeDirty) buildTree();
   else if (state.view === 'table' && state.tableDirty) buildTable();
+  refreshHits();
 }
 
 function renderText() {
@@ -1170,7 +1255,9 @@ function renderText() {
     return;
   }
   const s = state.output;
-  if (state.fmt === 'json' && s.length <= HIGHLIGHT_LIMIT) out.innerHTML = T.highlightJSON(s);
+  const sr = state.search;
+  if (state.fmt === 'json' && (sr || s.length <= HIGHLIGHT_LIMIT)) out.innerHTML = T.highlightJSON(s, sr && sr.matcher, sr && sr.scope);
+  else if (sr) out.innerHTML = T.markText(s, sr.plain(s));   // YAML / CSV / XML: whole-text search
   else out.textContent = s;
   els.textView.classList.toggle('wrap', state.mode === 'minify' && (state.fmt === 'json' || state.fmt === 'xml'));
   els.outGutter.textContent = lineNumbers(Math.min(Math.max(state.outLines, 1), 500000));
@@ -1192,23 +1279,64 @@ function renderStats() {
 
 // ---------- tree view ----------
 let treeBudget = 0;
+// Text shown for a leaf value (strings without their surrounding quotes) — what the search matches against.
+const leafText = v => typeof v === 'string' ? JSON.stringify(v).slice(1, -1) : v instanceof T.JNum ? v.raw : String(v);
+const searchKeys = () => !!state.search && state.search.scope !== 'value';
+const searchValues = () => !!state.search && state.search.scope !== 'key';
+const markInto = (el, text) => {
+  const r = state.search.matcher(text);
+  if (r.length) el.innerHTML = T.markText(text, r);
+  return r.length > 0;
+};
+
+/** Marks every container whose subtree holds a match: WeakMap(container -> index of its last child leading to a match). */
+function computeTreeInfo(root) {
+  const info = new WeakMap();
+  const sk = searchKeys(), sv = searchValues(), match = state.search.matcher;
+  const walk = v => {
+    let max = -1, k = 0;
+    const isMap = v instanceof Map;
+    for (const [key, x] of (isMap ? v : v.entries())) {
+      const keyHit = isMap && sk && match(String(key)).length > 0;
+      const sub = T.isContainer(x) ? walk(x) : (sv && match(leafText(x)).length > 0);
+      if (keyHit || sub) max = k;
+      k++;
+    }
+    if (max >= 0) info.set(v, max);
+    return max >= 0;
+  };
+  if (T.isContainer(root)) walk(root);
+  return info;
+}
 function buildTree() {
   state.treeDirty = false;
   els.tree.textContent = '';
   treeBudget = 0;
+  state.treeInfo = state.search ? computeTreeInfo(state.shown) : null;
   els.tree.append(treeNode(null, state.shown, '$', 0, false));
 }
 function valueEl(v) {
-  if (v === null) return h('span', 'nl', 'null');
-  if (v === true || v === false) return h('span', 'b', String(v));
-  if (v instanceof T.JNum) return h('span', 'n', v.raw);
+  if (v === null) return markLeaf(h('span', 'nl', 'null'), v);
+  if (v === true || v === false) return markLeaf(h('span', 'b', String(v)), v);
+  if (v instanceof T.JNum) return markLeaf(h('span', 'n', v.raw), v);
   if (Array.isArray(v)) return h('span', 'p', '[]');
   if (v instanceof Map) return h('span', 'p', '{}');
-  return h('span', 's', JSON.stringify(v));
+  const el = h('span', 's', JSON.stringify(v));
+  if (searchValues()) {
+    const inner = leafText(v), r = state.search.matcher(inner);
+    if (r.length) el.innerHTML = '"' + T.markText(inner, r) + '"';
+  }
+  return el;
+}
+function markLeaf(el, v) {
+  if (searchValues()) markInto(el, leafText(v));
+  return el;
 }
 function keyEl(key, isIndex) {
   const f = document.createDocumentFragment();
-  f.append(h('span', isIndex ? 'ik' : 'k', String(key)), h('span', 'p', ': '));
+  const k = h('span', isIndex ? 'ik' : 'k', String(key));
+  if (!isIndex && searchKeys()) markInto(k, String(key));
+  f.append(k, h('span', 'p', ': '));
   return f;
 }
 function treeNode(key, val, path, depth, isIndex) {
@@ -1230,7 +1358,8 @@ function treeNode(key, val, path, depth, isIndex) {
   d.append(s);
   d._val = val; d._path = path; d._depth = depth;
   d.addEventListener('toggle', () => { if (d.open && !d._filled) fillNode(d); });
-  if (depth < state.openDepth && treeBudget < 3000) { d.open = true; fillNode(d); }
+  const onHitPath = !!state.treeInfo && state.treeInfo.has(val);
+  if (onHitPath || (depth < state.openDepth && treeBudget < 3000)) { d.open = true; fillNode(d); }
   return d;
 }
 function fillNode(d) {
@@ -1239,9 +1368,12 @@ function fillNode(d) {
   const entries = isArr ? d._val : Array.from(d._val);
   const wrap = h('div', 'tc');
   let shown = 0;
+  // When searching, render far enough to include the last child that leads to a match.
+  let first = state.treeInfo && state.treeInfo.has(d._val) ? state.treeInfo.get(d._val) + 1 : 0;
   const more = () => {
     const frag = document.createDocumentFragment();
-    const end = Math.min(entries.length, shown + TREE_CHUNK);
+    const end = Math.min(entries.length, shown + Math.max(TREE_CHUNK, first));
+    first = 0;
     for (let k = shown; k < end; k++) {
       treeBudget++;
       if (isArr) frag.append(treeNode(k, entries[k], d._path + '[' + k + ']', d._depth + 1, true));
@@ -1260,19 +1392,25 @@ function fillNode(d) {
 
 // ---------- table view ----------
 const VALUE_COL = Symbol('value');
+function cellText(v) {
+  if (v === null) return 'null';
+  if (v === true || v === false) return String(v);
+  if (v instanceof T.JNum) return v.raw;
+  if (typeof v === 'string') return v;
+  const s = T.serialize(v, '');
+  return s.length > 120 ? s.slice(0, 120) + '…' : s;
+}
 function cellEl(v) {
   const td = h('td');
   if (v === undefined) return td;
-  if (v === null) { td.className = 'nl'; td.textContent = 'null'; }
-  else if (v === true || v === false) { td.className = 'b'; td.textContent = String(v); }
-  else if (v instanceof T.JNum) { td.className = 'n'; td.textContent = v.raw; td.style.textAlign = 'right'; }
-  else if (typeof v === 'string') { td.textContent = v; if (v.length > 60) td.title = v.slice(0, 1000); }
-  else {
-    const s = T.serialize(v, '');
-    td.className = 'nested';
-    td.textContent = s.length > 120 ? s.slice(0, 120) + '…' : s;
-    td.title = s.slice(0, 1000);
-  }
+  const text = cellText(v);
+  td.textContent = text;
+  if (v === null) td.className = 'nl';
+  else if (v === true || v === false) td.className = 'b';
+  else if (v instanceof T.JNum) { td.className = 'n'; td.style.textAlign = 'right'; }
+  else if (typeof v === 'string') { if (v.length > 60) td.title = v.slice(0, 1000); }
+  else { td.className = 'nested'; td.title = T.serialize(v, '').slice(0, 1000); }
+  if (searchValues()) markInto(td, text);
   return td;
 }
 function buildTable() {
@@ -1282,7 +1420,7 @@ function buildTable() {
   const data = state.shown;
   if (!Array.isArray(data) && !(data instanceof Map)) { host.append(h('div', 'table-msg', t('tableScalar'))); return; }
   const isArr = Array.isArray(data);
-  const rows = isArr ? data.map((v, k) => [k, v]) : Array.from(data);
+  let rows = isArr ? data.map((v, k) => [k, v]) : Array.from(data);
   if (!rows.length) { host.append(h('div', 'table-msg', t('tableEmpty'))); return; }
 
   const allArr = rows.every(r => Array.isArray(r[1]));
@@ -1305,11 +1443,33 @@ function buildTable() {
   const table = h('table');
   const thead = h('thead'), hr = h('tr');
   hr.append(h('th', 'idx', isArr ? '#' : t('key')));
-  for (const c of cols) hr.append(h('th', '', c === VALUE_COL ? t('value') : String(c)));
+  let headerHit = false;
+  for (const c of cols) {
+    const th = h('th', '', c === VALUE_COL ? t('value') : String(c));
+    if (searchKeys() && c !== VALUE_COL && !allArr && markInto(th, String(c))) headerHit = true;
+    hr.append(th);
+  }
   thead.append(hr);
   const tbody = h('tbody');
   table.append(thead, tbody);
   host.append(table);
+
+  // Searching values (or keys of an object root) keeps only the rows that match.
+  if (state.search && state.search.scope !== 'key') {
+    const match = state.search.matcher;
+    const labelCounts = !isArr && state.search.scope === 'all';
+    const filtered = rows.filter(([label, v]) =>
+      (labelCounts && match(String(label)).length > 0) ||
+      cols.some(c => { const x = get(v, c); return x !== undefined && match(cellText(x)).length > 0; }));
+    if (filtered.length || !headerHit) rows = filtered;
+    if (!rows.length) {
+      const tr = h('tr'), td = h('td', 'table-msg', t('noMatches'));
+      td.colSpan = cols.length + 1;
+      tr.append(td);
+      tbody.append(tr);
+      return;
+    }
+  }
 
   let shown = 0;
   let moreRow = null;
@@ -1320,7 +1480,9 @@ function buildTable() {
     for (let k = shown; k < end; k++) {
       const [label, v] = rows[k];
       const tr = h('tr');
-      tr.append(h('td', 'idx', String(label)));
+      const lab = h('td', 'idx', String(label));
+      if (!isArr && searchKeys()) markInto(lab, String(label));
+      tr.append(lab);
       for (const c of cols) tr.append(cellEl(get(v, c)));
       frag.append(tr);
     }
@@ -1353,6 +1515,66 @@ function showPath(p) {
   els.pathText.textContent = p;
   els.pathText.title = p;
   els.pathBar.hidden = false;
+}
+
+// ---------- search ----------
+const searchParams = () => ({ q: els.searchInput.value.trim(), scope: els.searchScope.value, exact: els.searchExact.checked });
+function applySearch() {
+  const p = searchParams();
+  if (!p.q) { clearSearch(); return; }
+  if (state.shown === undefined) { toast(t('nothingToSearch')); return; }
+  const s = state.search;
+  if (s && s.q === p.q && s.scope === p.scope && s.exact === p.exact && state.hits.length) { gotoHit(1); return; }
+  state.search = { ...p, matcher: T.makeMatcher(p.q, p.exact), plain: T.makeMatcher(p.q, false) };
+  state.textDirty = state.treeDirty = state.tableDirty = true;
+  renderActiveView();
+}
+function clearSearch() {
+  els.searchInput.value = '';
+  els.searchClear.hidden = true;
+  if (!state.search) { updateSearchUI(); return; }
+  state.search = null;
+  state.textDirty = state.treeDirty = state.tableDirty = true;
+  renderActiveView();
+}
+function currentViewEl() {
+  return state.view === 'text' ? els.outText : state.view === 'tree' ? els.tree : els.tableView;
+}
+/** Collects the <mark> hits in the visible view and jumps to the first one. */
+function refreshHits() {
+  state.hits = state.search && state.shown !== undefined ? Array.from(currentViewEl().querySelectorAll('mark')) : [];
+  state.hitIdx = state.hits.length ? 0 : -1;
+  if (state.hits.length) focusHit();
+  updateSearchUI();
+}
+function focusHit() {
+  for (const m of currentViewEl().querySelectorAll('mark.cur')) m.classList.remove('cur');
+  const m = state.hits[state.hitIdx];
+  if (!m) return;
+  for (let d = m.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+  m.classList.add('cur');
+  m.scrollIntoView({ block: 'center', inline: 'center' });
+  if (state.view === 'tree') { const p = m.closest('[data-path]'); if (p) showPath(p.dataset.path); }
+  updateSearchUI();
+}
+function gotoHit(delta) {
+  const n = state.hits.length;
+  if (!n) return;
+  state.hitIdx = (state.hitIdx + delta + n) % n;
+  focusHit();
+}
+function updateSearchUI() {
+  const c = els.searchCount, n = state.hits.length;
+  c.classList.remove('none');
+  c.dir = n ? 'ltr' : '';   // keep "2 / 3" from being mirrored to "3 / 2" in RTL
+  if (!state.search) c.textContent = '';
+  else if (!n) { c.textContent = t('noMatches'); c.classList.add('none'); }
+  else c.textContent = num(state.hitIdx + 1) + ' / ' + num(n);
+  els.searchPrev.disabled = els.searchNext.disabled = n < 2;
+  els.searchClear.hidden = !els.searchInput.value;
+  const plain = !!state.search && state.view === 'text' && state.fmt !== 'json' && (state.search.scope !== 'all' || state.search.exact);
+  els.searchHint.hidden = !plain;
+  if (plain) els.searchHint.textContent = t('plainHint', { fmt: state.fmt.toUpperCase() });
 }
 
 // ---------- actions ----------
@@ -1431,10 +1653,25 @@ $('clearBtn').addEventListener('click', () => { setInput(''); state.fileName = n
 $('copyBtn').addEventListener('click', () => copyText(state.output));
 $('downloadBtn').addEventListener('click', download);
 $('copyPathBtn').addEventListener('click', () => copyText(els.pathText.textContent));
-$('expandBtn').addEventListener('click', () => { state.openDepth = Infinity; if (state.shown !== undefined) buildTree(); });
-$('collapseBtn').addEventListener('click', () => { state.openDepth = 1; if (state.shown !== undefined) buildTree(); });
+$('expandBtn').addEventListener('click', () => { state.openDepth = Infinity; if (state.shown !== undefined) { buildTree(); refreshHits(); } });
+$('collapseBtn').addEventListener('click', () => { state.openDepth = 1; if (state.shown !== undefined) { buildTree(); refreshHits(); } });
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 els.tree.addEventListener('click', e => { const el = e.target.closest('[data-path]'); if (el) showPath(el.dataset.path); });
+
+$('searchBtn').addEventListener('click', applySearch);
+els.searchPrev.addEventListener('click', () => gotoHit(-1));
+els.searchNext.addEventListener('click', () => gotoHit(1));
+els.searchClear.addEventListener('click', () => { clearSearch(); els.searchInput.focus(); });
+els.searchInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); if (e.shiftKey && state.hits.length) gotoHit(-1); else applySearch(); }
+  else if (e.key === 'Escape') { e.preventDefault(); clearSearch(); }
+});
+els.searchInput.addEventListener('input', () => {
+  els.searchClear.hidden = !els.searchInput.value;
+  if (!els.searchInput.value && state.search) clearSearch();
+});
+els.searchScope.addEventListener('change', () => { if (state.search) applySearch(); });
+els.searchExact.addEventListener('change', () => { if (state.search) applySearch(); });
 
 els.indentSel.addEventListener('change', () => {
   state.indent = els.indentSel.value;
@@ -1518,6 +1755,7 @@ switchView(state.view);
 updateGutter();
 setStatus('idle');
 renderOutput();
+updateSearchUI();
 els.input.focus();
 })();
 </script>
