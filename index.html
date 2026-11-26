@@ -1,0 +1,1525 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON Formatter</title>
+<meta name="description" content="Format, validate, repair, sort and convert JSON locally in your browser.">
+<meta name="theme-color" content="#4f46e5">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f46e5'/%3E%3Cstop offset='1' stop-color='%239333ea'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M23 13c-5 0-7 2.5-7 7v6.5c0 3.5-1.5 5.5-5 5.5 3.5 0 5 2 5 5.5V44c0 4.5 2 7 7 7'/%3E%3Cpath d='M41 13c5 0 7 2.5 7 7v6.5c0 3.5 1.5 5.5 5 5.5-3.5 0-5 2-5 5.5V44c0 4.5-2 7-7 7'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='5' fill='%2334d399'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4f5f8; --panel:#ffffff; --panel-2:#fafbfc; --border:#e4e7ec; --border-strong:#d0d5dd;
+  --text:#1b2230; --muted:#5f6b7f; --faint:#98a2b3; --hover:#eef0f4;
+  --accent:#4f46e5; --accent-hover:#4338ca; --accent-fg:#ffffff; --accent-soft:#eef0ff;
+  --ok:#0f8a55; --ok-soft:#e6f6ee; --err:#d92d20; --err-soft:#fef1f0;
+  --c-key:#7c3aed; --c-str:#067647; --c-num:#c4320a; --c-bool:#1d4ed8; --c-null:#8a94a6; --c-punc:#667085;
+  --mono:ui-monospace,"Cascadia Code","Cascadia Mono","SF Mono",Consolas,"Liberation Mono",Menlo,monospace;
+  --sans:"Segoe UI",system-ui,-apple-system,Tahoma,"Noto Sans Arabic",Arial,sans-serif;
+  --radius:12px; --shadow:0 1px 2px rgba(16,24,40,.04),0 2px 10px rgba(16,24,40,.05);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1117; --panel:#161a22; --panel-2:#12161d; --border:#262c38; --border-strong:#343b4a;
+    --text:#e6e9ef; --muted:#9aa3b5; --faint:#5d6678; --hover:#1f2430;
+    --accent:#818cf8; --accent-hover:#a5b4fc; --accent-fg:#0e1117; --accent-soft:#1e2140;
+    --ok:#34d399; --ok-soft:#0f2a20; --err:#f87171; --err-soft:#2a1517;
+    --c-key:#c4b5fd; --c-str:#86efac; --c-num:#fdba74; --c-bool:#93c5fd; --c-null:#7b8494; --c-punc:#94a3b8;
+    --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1117; --panel:#161a22; --panel-2:#12161d; --border:#262c38; --border-strong:#343b4a;
+  --text:#e6e9ef; --muted:#9aa3b5; --faint:#5d6678; --hover:#1f2430;
+  --accent:#818cf8; --accent-hover:#a5b4fc; --accent-fg:#0e1117; --accent-soft:#1e2140;
+  --ok:#34d399; --ok-soft:#0f2a20; --err:#f87171; --err-soft:#2a1517;
+  --c-key:#c4b5fd; --c-str:#86efac; --c-num:#fdba74; --c-bool:#93c5fd; --c-null:#7b8494; --c-punc:#94a3b8;
+  --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 var(--sans);display:flex;flex-direction:column;height:100vh;height:100dvh}
+
+/* Header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:40px;height:40px;flex:none;display:block}
+h1{font-size:18px;margin:0;font-weight:700;line-height:1.3}
+.tagline{margin:0;color:var(--muted);font-size:13px}
+.top-actions{display:flex;gap:6px;flex:none}
+
+/* Layout */
+main{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:0 20px;min-height:480px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;position:relative}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border);flex-wrap:wrap;min-height:50px}
+.head-title{display:flex;align-items:center;gap:8px;font-weight:600;padding-inline:4px}
+.head-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.panel-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-top:1px solid var(--border);flex-wrap:wrap}
+.actions,.options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Controls */
+button{font:inherit;font-size:13px;font-weight:500;color:var(--text);background:var(--panel);border:1px solid var(--border-strong);border-radius:8px;padding:7px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .12s,border-color .12s,color .12s;white-space:nowrap}
+button:hover{background:var(--hover)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.editor:focus-within{box-shadow:inset 0 0 0 1px var(--accent)}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.ghost:hover{background:var(--hover);color:var(--text)}
+.sm{padding:5px 10px;font-size:12.5px}
+.xs{padding:2px 8px;font-size:12px}
+.icon{width:34px;justify-content:center;padding:6px 0;font-size:16px}
+select{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel);border:1px solid var(--border-strong);border-radius:8px;padding:5px 8px;cursor:pointer}
+.opt{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px}
+.check{cursor:pointer;user-select:none}
+.check input{accent-color:var(--accent);margin:0;width:15px;height:15px}
+.badge{font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px;background:var(--hover);color:var(--muted)}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.err{background:var(--err-soft);color:var(--err)}
+.tabs{display:inline-flex;background:var(--hover);border-radius:9px;padding:3px;gap:2px}
+.tab{border:0;background:transparent;padding:5px 12px;color:var(--muted);border-radius:7px}
+.tab:hover{background:transparent;color:var(--text)}
+.tab[aria-selected="true"]{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+
+/* Editor */
+.editor{flex:1;display:flex;min-height:0;background:var(--panel-2)}
+.gutter{flex:none;margin:0;padding:12px 10px 40px 12px;min-width:46px;text-align:right;color:var(--faint);font:13px/20px var(--mono);white-space:pre;overflow:hidden;user-select:none;border-right:1px solid var(--border);background:var(--panel-2)}
+textarea{flex:1;min-width:0;border:0;outline:0;resize:none;padding:12px;margin:0;background:transparent;color:var(--text);font:13px/20px var(--mono);white-space:pre;overflow:auto;tab-size:2}
+textarea::placeholder{color:var(--faint)}
+html[dir="rtl"] textarea:placeholder-shown{direction:rtl;text-align:right;font-family:var(--sans)}
+.drop{position:absolute;inset:8px;border:2px dashed var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent-soft) 88%,transparent);display:grid;place-items:center;font-weight:600;color:var(--accent);z-index:5;pointer-events:none;font-size:15px}
+
+/* Notice (errors / repair report) */
+.notice{margin:10px 10px 0;padding:10px 12px;border-radius:9px;border:1px solid var(--border);font-size:13px}
+.notice.err{background:var(--err-soft);border-color:color-mix(in srgb,var(--err) 35%,transparent)}
+.notice.ok{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.n-title{font-weight:600}
+.notice.err .n-title{color:var(--err)}
+.notice.ok .n-title{color:var(--ok)}
+.n-msg{margin-top:2px}
+.notice pre{direction:ltr;text-align:left;margin:8px 0;padding:8px 10px;background:var(--panel);border-radius:6px;font:12px/1.55 var(--mono);overflow:auto;border:1px solid var(--border);white-space:pre;max-height:140px}
+.n-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.n-hint{color:var(--muted);font-size:12.5px}
+.n-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+
+/* Output */
+.views{position:relative;flex:1;min-height:0;background:var(--panel-2)}
+.panel.stale .views{opacity:.5}
+.view{position:absolute;inset:0;overflow:auto}
+.code{display:flex;min-height:100%;width:max-content;min-width:100%}
+.code .gutter{position:sticky;left:0;z-index:1;padding-bottom:12px}
+.out{margin:0;padding:12px;font:13px/20px var(--mono);white-space:pre;flex:1;color:var(--text)}
+.out.muted{color:var(--muted);font-family:var(--sans);white-space:normal}
+.view.wrap .code{width:auto}
+.view.wrap .gutter{display:none}
+.view.wrap .out{white-space:pre-wrap;word-break:break-all}
+.k{color:var(--c-key)} .s{color:var(--c-str)} .n{color:var(--c-num)} .b{color:var(--c-bool)} .nl{color:var(--c-null)} .p{color:var(--c-punc)}
+.placeholder{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;color:var(--faint);background:var(--panel-2);z-index:3;text-align:center;padding:20px}
+.ph-icon{font:700 34px var(--mono);color:var(--border-strong);direction:ltr}
+
+/* Tree */
+.tree-tools{position:sticky;top:0;z-index:2;display:flex;gap:4px;padding:6px 8px;background:var(--panel-2);border-bottom:1px solid var(--border)}
+.tree{font:13px/1.7 var(--mono);padding:8px 12px 16px;width:max-content;min-width:100%}
+.tree summary{list-style:none;cursor:pointer;padding-left:16px;position:relative;white-space:nowrap;border-radius:4px}
+.tree summary::-webkit-details-marker{display:none}
+.tree summary::before{content:"▸";position:absolute;left:2px;color:var(--faint);transition:transform .12s;font-size:12px}
+.tree details[open]>summary::before{transform:rotate(90deg)}
+.tree summary:hover,.tl:hover{background:var(--hover)}
+.tc{padding-left:14px;margin-left:6px;border-left:1px dashed var(--border-strong)}
+.tl{padding-left:16px;white-space:nowrap;border-radius:4px;cursor:default}
+.close{padding-left:16px}
+details[open]>summary .ell{display:none}
+.cnt{color:var(--faint);font-size:11.5px;margin-left:8px;font-family:var(--sans)}
+.ik{color:var(--faint)}
+.more{margin:4px 0 4px 16px}
+
+/* Table */
+table{border-collapse:separate;border-spacing:0;font:12.5px/1.45 var(--mono);min-width:100%}
+th,td{padding:6px 10px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);text-align:left;white-space:nowrap;max-width:360px;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel);font-weight:600;color:var(--muted);z-index:1;font-family:var(--sans)}
+.idx{position:sticky;left:0;background:var(--panel);color:var(--faint)}
+th.idx{z-index:2}
+tbody tr:hover td{background:var(--hover)}
+td.nested{color:var(--muted)}
+.table-msg{padding:24px;color:var(--muted);text-align:center}
+
+/* Stats / footer */
+.stats{font-size:12px;color:var(--muted);min-height:44px}
+#stats{display:flex;gap:4px 14px;flex-wrap:wrap}
+#stats b{color:var(--text);font-weight:600;direction:ltr;unicode-bidi:isolate}
+.path{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.path code{font:12px var(--mono);color:var(--text);background:var(--hover);padding:2px 8px;border-radius:6px;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px}
+.bottom{text-align:center;color:var(--muted);font-size:12px;padding:12px 20px}
+.bottom .kbd{font-family:var(--mono);direction:ltr;unicode-bidi:isolate}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,8px);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:50;max-width:min(560px,calc(100vw - 32px));text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.2)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:900px){
+  body{height:auto}
+  main{grid-template-columns:minmax(0,1fr);padding:0 16px}
+  .panel{height:72vh;min-height:420px}
+  .top{padding:12px 16px}
+  .tagline{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs>
+      <rect width="64" height="64" rx="15" fill="url(#logoGrad)"/>
+      <g fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 13c-5 0-7 2.5-7 7v6.5c0 3.5-1.5 5.5-5 5.5 3.5 0 5 2 5 5.5V44c0 4.5 2 7 7 7"/>
+        <path d="M41 13c5 0 7 2.5 7 7v6.5c0 3.5 1.5 5.5 5 5.5-3.5 0-5 2-5 5.5V44c0 4.5-2 7-7 7"/>
+      </g>
+      <circle cx="32" cy="32" r="5" fill="#34d399"/>
+    </svg>
+    <div>
+      <h1 data-i18n="title"></h1>
+      <p class="tagline" data-i18n="tagline"></p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="langBtn" class="ghost sm" type="button">English</button>
+    <button id="themeBtn" class="ghost icon" type="button" data-i18n-title="theme">◐</button>
+  </div>
+</header>
+
+<main>
+  <!-- Input -->
+  <section class="panel" id="inputPanel">
+    <div class="panel-head">
+      <div class="head-title"><span data-i18n="input"></span><span id="inStatus" class="badge" hidden></span></div>
+      <div class="head-actions">
+        <button id="sampleBtn" class="ghost sm" type="button" data-i18n="sample"></button>
+        <button id="brokenBtn" class="ghost sm" type="button" data-i18n="brokenSample"></button>
+        <button id="openBtn" class="ghost sm" type="button" data-i18n="upload"></button>
+        <input type="file" id="fileInput" accept=".json,.txt,.geojson,.jsonc,.json5,application/json,text/plain" hidden>
+        <button id="clearBtn" class="ghost sm" type="button" data-i18n="clear"></button>
+      </div>
+    </div>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <div class="editor" dir="ltr">
+      <div class="gutter" id="inGutter" aria-hidden="true">1</div>
+      <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" data-i18n-ph="placeholder" aria-label="JSON input"></textarea>
+    </div>
+    <div class="drop" id="dropOverlay" hidden><span data-i18n="dropHere"></span></div>
+    <div class="panel-foot">
+      <div class="actions">
+        <button id="formatBtn" class="primary" type="button" data-i18n="format"></button>
+        <button id="minifyBtn" type="button" data-i18n="minify"></button>
+        <button id="repairBtn" type="button" data-i18n="repair"></button>
+      </div>
+      <div class="options">
+        <label class="opt"><span data-i18n="indent"></span>
+          <select id="indentSel">
+            <option value="2" data-i18n="spaces2"></option>
+            <option value="3" data-i18n="spaces3"></option>
+            <option value="4" data-i18n="spaces4"></option>
+            <option value="tab">Tab</option>
+          </select>
+        </label>
+        <label class="opt check"><input type="checkbox" id="sortChk"><span data-i18n="sortKeys"></span></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Output -->
+  <section class="panel" id="outputPanel">
+    <div class="panel-head">
+      <div class="tabs" role="tablist">
+        <button class="tab" type="button" role="tab" data-view="text" data-i18n="text"></button>
+        <button class="tab" type="button" role="tab" data-view="tree" data-i18n="tree"></button>
+        <button class="tab" type="button" role="tab" data-view="table" data-i18n="table"></button>
+      </div>
+      <div class="head-actions">
+        <label class="opt"><span data-i18n="convertTo"></span>
+          <select id="fmtSel">
+            <option value="json">JSON</option>
+            <option value="yaml">YAML</option>
+            <option value="csv">CSV</option>
+            <option value="xml">XML</option>
+          </select>
+        </label>
+        <button id="copyBtn" class="ghost sm" type="button" data-i18n="copy"></button>
+        <button id="downloadBtn" class="ghost sm" type="button" data-i18n="download"></button>
+      </div>
+    </div>
+    <div class="views">
+      <div class="view" id="textView" dir="ltr">
+        <div class="code"><pre class="gutter" id="outGutter" aria-hidden="true"></pre><pre class="out" id="outText"></pre></div>
+      </div>
+      <div class="view" id="treeView" dir="ltr" hidden>
+        <div class="tree-tools">
+          <button id="expandBtn" class="ghost xs" type="button" data-i18n="expandAll"></button>
+          <button id="collapseBtn" class="ghost xs" type="button" data-i18n="collapseAll"></button>
+        </div>
+        <div id="tree" class="tree"></div>
+      </div>
+      <div class="view" id="tableView" dir="ltr" hidden></div>
+      <div class="placeholder" id="placeholder"><div class="ph-icon">{ }</div><span data-i18n="waiting"></span></div>
+    </div>
+    <div class="panel-foot stats">
+      <div id="stats"></div>
+      <div class="path" id="pathBar" hidden>
+        <span data-i18n="path"></span><code id="pathText"></code>
+        <button id="copyPathBtn" class="ghost xs" type="button" data-i18n="copy"></button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="bottom">🔒 <span data-i18n="local"></span> · <span class="kbd">Ctrl+Enter</span> <span data-i18n="kFormat"></span> · <span class="kbd">Ctrl+Shift+Enter</span> <span data-i18n="kMinify"></span></footer>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- ===================== Core (no DOM) ===================== -->
+<script id="core">
+const JSONTool = (() => {
+  'use strict';
+
+  /** A number kept as its original text, so big integers / long decimals never lose precision. */
+  class JNum { constructor(raw) { this.raw = raw; } }
+  class ParseError extends Error {
+    constructor(code, pos, info) { super(code); this.name = 'ParseError'; this.code = code; this.pos = pos; this.info = info || {}; }
+  }
+  class ConvertError extends Error { constructor(code) { super(code); this.code = code; } }
+
+  const NONE = Symbol('none');
+  const STRICT_NUM = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/;
+  const CONSTS = { true: true, false: false, null: null, none: null, nil: null, undefined: null, nan: null, infinity: null };
+  const WORD_START = /[A-Za-z_$À-￿]/;
+  const WORD = /^[A-Za-z_$À-￿][\w$À-￿]*/;
+
+  /**
+   * Parses JSON. Objects become Map (keeps key order), numbers become JNum.
+   * lenient=false: strict RFC 8259, throws ParseError with exact position.
+   * lenient=true: best-effort repair, never throws for bad syntax; records applied fixes.
+   */
+  function run(text, L) {
+    const n = text.length;
+    const fixes = new Set();
+    let i = text.charCodeAt(0) === 0xFEFF ? 1 : 0;
+    const fail = (code, pos = i, info) => { throw new ParseError(code, pos, info); };
+    const isDigit = c => c >= 48 && c <= 57;
+
+    function ws() {
+      while (i < n) {
+        const c = text.charCodeAt(i);
+        if (c === 32 || c === 10 || c === 13 || c === 9) { i++; continue; }
+        if (L) {
+          if (c === 0xA0 || c === 0xFEFF || c === 0x2028 || c === 0x2029 || c === 0x0B || c === 0x0C) { i++; continue; }
+          if (c === 47) {
+            const d = text.charCodeAt(i + 1);
+            if (d === 47) { fixes.add('comments'); while (i < n && text.charCodeAt(i) !== 10) i++; continue; }
+            if (d === 42) { fixes.add('comments'); const e = text.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; continue; }
+          }
+          if (c === 35) { fixes.add('comments'); while (i < n && text.charCodeAt(i) !== 10) i++; continue; }
+        }
+        break;
+      }
+    }
+
+    function value() {
+      ws();
+      if (i >= n) { if (L) { fixes.add('truncated'); return NONE; } fail('eof'); }
+      const c = text.charCodeAt(i);
+      if (c === 123) return object();
+      if (c === 91) return array();
+      if (c === 34) return string(34);
+      if (c === 45 || isDigit(c)) return number();
+      return L ? looseValue() : strictLiteral();
+    }
+
+    function strictLiteral() {
+      if (text.startsWith('true', i)) { i += 4; return true; }
+      if (text.startsWith('false', i)) { i += 5; return false; }
+      if (text.startsWith('null', i)) { i += 4; return null; }
+      const ch = text[i];
+      if (ch === "'") fail('singleQuote');
+      if (ch === '/') fail('comment');
+      const w = WORD.exec(text.slice(i, i + 60));
+      if (w) {
+        if (/^(True|False|None|TRUE|FALSE|NULL|Null|undefined|NaN|Infinity)$/.test(w[0])) fail('badLiteral', i, { word: w[0] });
+        fail('unquoted', i, { word: w[0] });
+      }
+      fail('unexpected', i, { ch: JSON.stringify(ch) });
+    }
+
+    function looseValue() {
+      while (i < n) {
+        const ch = text[i], c = text.charCodeAt(i);
+        if (ch === '{' || ch === '[' || ch === '"' || ch === '-' || isDigit(c)) return value();
+        if (ch === "'") { fixes.add('quotes'); return string(39); }
+        if (ch === '`') { fixes.add('quotes'); return string(96); }
+        if (c === 0x201C || c === 0x201D) { fixes.add('quotes'); return string(0x201D, 0x201C); }
+        if (c === 0x2018 || c === 0x2019) { fixes.add('quotes'); return string(0x2019, 0x2018); }
+        if (ch === '+' || ch === '.') return number();
+        if (WORD_START.test(ch)) return word();
+        if (ch === ',' || ch === '}' || ch === ']') return NONE;
+        fixes.add('junk'); i++; ws();
+      }
+      fixes.add('truncated');
+      return NONE;
+    }
+
+    function word() {
+      const m = WORD.exec(text.slice(i, i + 200));
+      const w = m[0];
+      const lw = w.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(CONSTS, lw)) {
+        i += w.length;
+        if (w !== 'true' && w !== 'false' && w !== 'null') fixes.add('constants');
+        return CONSTS[lw];
+      }
+      const start = i;
+      while (i < n) {
+        const ch = text[i];
+        if (ch === ',' || ch === '}' || ch === ']' || ch === '\n' || ch === '\r') break;
+        if (ch === '/' && (text[i + 1] === '/' || text[i + 1] === '*') && /\s/.test(text[i - 1] || ' ')) break;
+        i++;
+      }
+      fixes.add('unquoted');
+      return text.slice(start, i).trim();
+    }
+
+    function number() {
+      const start = i;
+      if (!L) {
+        if (text.charCodeAt(i) === 45) i++;
+        if (text.charCodeAt(i) === 48) i++;
+        else if (isDigit(text.charCodeAt(i))) { while (isDigit(text.charCodeAt(i))) i++; }
+        else fail('badNumber', start);
+        if (text.charCodeAt(i) === 46) {
+          i++;
+          if (!isDigit(text.charCodeAt(i))) fail('badNumber', start);
+          while (isDigit(text.charCodeAt(i))) i++;
+        }
+        const e = text.charCodeAt(i);
+        if (e === 101 || e === 69) {
+          i++;
+          const s = text.charCodeAt(i);
+          if (s === 43 || s === 45) i++;
+          if (!isDigit(text.charCodeAt(i))) fail('badNumber', start);
+          while (isDigit(text.charCodeAt(i))) i++;
+        }
+        return new JNum(text.slice(start, i));
+      }
+      const rest = text.slice(i, i + 400);
+      let m = /^[+-]?(?:Infinity|NaN)/.exec(rest);
+      if (m) { i += m[0].length; fixes.add('constants'); return null; }
+      m = /^([+-]?)0[xX]([0-9a-fA-F]+)/.exec(rest);
+      if (m) { i += m[0].length; fixes.add('numbers'); return new JNum((m[1] === '-' ? '-' : '') + BigInt('0x' + m[2]).toString()); }
+      m = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(rest);
+      if (!m) { fixes.add('junk'); i++; return value(); }
+      i += m[0].length;
+      let raw = m[0];
+      if (STRICT_NUM.test(raw)) return new JNum(raw);
+      fixes.add('numbers');
+      let sign = '';
+      if (raw[0] === '+' || raw[0] === '-') { if (raw[0] === '-') sign = '-'; raw = raw.slice(1); }
+      let exp = '';
+      const ei = raw.search(/[eE]/);
+      if (ei >= 0) { exp = raw.slice(ei + 1).replace(/^\+/, ''); raw = raw.slice(0, ei); }
+      let [ip, fp = ''] = raw.split('.');
+      ip = ip.replace(/^0+(?=\d)/, '') || '0';
+      return new JNum(sign + ip + (fp ? '.' + fp : '') + (exp ? 'e' + exp : ''));
+    }
+
+    function string(close, alt = -1) {
+      const open = i;
+      i++;
+      let out = '', start = i;
+      for (;;) {
+        if (i >= n) { if (L) { fixes.add('truncated'); return out + text.slice(start, i); } fail('eofString', open); }
+        const c = text.charCodeAt(i);
+        if (c === close || c === alt) { out += text.slice(start, i); i++; return out; }
+        if (c === 92) {
+          out += text.slice(start, i);
+          const e = text[i + 1];
+          switch (e) {
+            case '"': out += '"'; i += 2; break;
+            case '\\': out += '\\'; i += 2; break;
+            case '/': out += '/'; i += 2; break;
+            case 'b': out += '\b'; i += 2; break;
+            case 'f': out += '\f'; i += 2; break;
+            case 'n': out += '\n'; i += 2; break;
+            case 'r': out += '\r'; i += 2; break;
+            case 't': out += '\t'; i += 2; break;
+            case 'u': {
+              const h = text.slice(i + 2, i + 6);
+              if (/^[0-9a-fA-F]{4}$/.test(h)) { out += String.fromCharCode(parseInt(h, 16)); i += 6; }
+              else if (L) { fixes.add('escapes'); out += 'u'; i += 2; }
+              else fail('badEscape', i);
+              break;
+            }
+            default:
+              if (e === undefined) { if (L) { i++; start = i; continue; } fail('eofString', open); }
+              if (L) { if (e !== "'") fixes.add('escapes'); out += e; i += 2; break; }
+              fail('badEscape', i);
+          }
+          start = i;
+          continue;
+        }
+        if (c < 0x20) {
+          if (L) { fixes.add('ctrl'); out += text.slice(start, i + 1); i++; start = i; continue; }
+          fail('ctrlChar', i);
+        }
+        i++;
+      }
+    }
+
+    function key() {
+      const c = text.charCodeAt(i);
+      if (c === 34) return string(34);
+      if (!L) {
+        const ch = text[i];
+        if (ch === "'") fail('singleQuote');
+        if (ch === '/') fail('comment');
+        fail('expectedKey', i);
+      }
+      if (c === 39) { fixes.add('quotes'); return string(39); }
+      if (c === 96) { fixes.add('quotes'); return string(96); }
+      if (c === 0x201C || c === 0x201D) { fixes.add('quotes'); return string(0x201D, 0x201C); }
+      const start = i;
+      while (i < n) {
+        const ch = text[i];
+        if (ch === ':' || ch === ',' || ch === '{' || ch === '}' || ch === '[' || ch === ']' || ch === '"' || ch === "'" || ch === '\n' || ch === '\r') break;
+        i++;
+      }
+      const k = text.slice(start, i).trim();
+      if (k) fixes.add('unquoted');
+      return k;
+    }
+
+    function object() {
+      i++;
+      const obj = new Map();
+      ws();
+      if (text.charCodeAt(i) === 125) { i++; return obj; }
+      for (;;) {
+        ws();
+        if (i >= n) { if (L) { fixes.add('truncated'); return obj; } fail('eof'); }
+        let ch = text[i];
+        if (L) {
+          if (ch === '}') { fixes.add('trailing'); i++; return obj; }
+          if (ch === ']') { fixes.add('brackets'); return obj; }
+          if (ch === ',') { fixes.add('commas'); i++; continue; }
+        } else if (ch === '}') fail('trailingComma', i);
+        const k = key();
+        ws();
+        if (text.charCodeAt(i) === 58) i++;
+        else if (L) { if (i < n) fixes.add('colon'); }
+        else if (i >= n) fail('eof');
+        else fail('expectedColon', i);
+        let v = value();
+        if (v === NONE) v = null;
+        obj.set(k, v);
+        ws();
+        if (i >= n) { if (L) { fixes.add('truncated'); return obj; } fail('eof'); }
+        ch = text[i];
+        if (ch === ',') { i++; continue; }
+        if (ch === '}') { i++; return obj; }
+        if (L) { if (ch === ']') { fixes.add('brackets'); return obj; } fixes.add('commas'); continue; }
+        fail('expectedCommaObj', i);
+      }
+    }
+
+    function array() {
+      i++;
+      const arr = [];
+      ws();
+      if (text.charCodeAt(i) === 93) { i++; return arr; }
+      for (;;) {
+        ws();
+        if (i >= n) { if (L) { fixes.add('truncated'); return arr; } fail('eof'); }
+        let ch = text[i];
+        if (L) {
+          if (ch === ']') { fixes.add('trailing'); i++; return arr; }
+          if (ch === '}') { fixes.add('brackets'); return arr; }
+          if (ch === ',') { fixes.add('commas'); i++; continue; }
+        } else if (ch === ']') fail('trailingComma', i);
+        const v = value();
+        if (v !== NONE) arr.push(v);
+        ws();
+        if (i >= n) { if (L) { fixes.add('truncated'); return arr; } fail('eof'); }
+        ch = text[i];
+        if (ch === ',') { i++; continue; }
+        if (ch === ']') { i++; return arr; }
+        if (L) { if (ch === '}') { fixes.add('brackets'); return arr; } fixes.add('commas'); continue; }
+        fail('expectedCommaArr', i);
+      }
+    }
+
+    // ---- top level ----
+    if (L) {
+      const m = /^\s*[A-Za-z_$][\w$.]*\s*\(/.exec(text.slice(i, i + 200));
+      if (m) { fixes.add('jsonp'); i += m[0].length; }
+    }
+    ws();
+    if (i >= n && !L) fail('eof');
+    const first = value();
+    ws();
+    let result;
+    if (i >= n) result = first;
+    else {
+      if (!L) fail('trailingData', i);
+      const values = first === NONE ? [] : [first];
+      while (i < n) {
+        const ch = text[i];
+        if (ch === ',' || ch === '}' || ch === ']' || ch === ')' || ch === ';') {
+          if (!((ch === ')' || ch === ';') && fixes.has('jsonp'))) fixes.add('junk');
+          i++; ws(); continue;
+        }
+        const v = value();
+        if (v !== NONE) values.push(v);
+        ws();
+      }
+      if (values.length > 1) { fixes.add('multiple'); result = values; }
+      else result = values.length ? values[0] : NONE;
+    }
+    if (result === NONE) result = null;
+    if (L && typeof result === 'string' && /^\s*[\[{]/.test(result)) {
+      try { result = run(result, false).value; fixes.add('stringified'); } catch (e) { /* keep string */ }
+    }
+    return { value: result, fixes: [...fixes] };
+  }
+
+  const isContainer = v => Array.isArray(v) || v instanceof Map;
+
+  function serialize(root, indent = '  ') {
+    const out = [];
+    const nl = indent ? '\n' : '';
+    const sep = indent ? ': ' : ':';
+    const write = (v, pad) => {
+      if (v === null) { out.push('null'); return; }
+      if (v === true) { out.push('true'); return; }
+      if (v === false) { out.push('false'); return; }
+      if (v instanceof JNum) { out.push(v.raw); return; }
+      if (typeof v === 'string') { out.push(JSON.stringify(v)); return; }
+      const inner = pad + indent;
+      if (Array.isArray(v)) {
+        if (!v.length) { out.push('[]'); return; }
+        out.push('[');
+        for (let k = 0; k < v.length; k++) { out.push((k ? ',' : '') + nl + inner); write(v[k], inner); }
+        out.push(nl + pad + ']');
+        return;
+      }
+      if (!v.size) { out.push('{}'); return; }
+      out.push('{');
+      let first = true;
+      for (const [k, x] of v) { out.push((first ? '' : ',') + nl + inner + JSON.stringify(k) + sep); first = false; write(x, inner); }
+      out.push(nl + pad + '}');
+    };
+    write(root, '');
+    return out.join('');
+  }
+
+  const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'variant' });
+  function sortDeep(v) {
+    if (Array.isArray(v)) return v.map(sortDeep);
+    if (v instanceof Map) {
+      const m = new Map();
+      for (const k of [...v.keys()].sort(collator.compare)) m.set(k, sortDeep(v.get(k)));
+      return m;
+    }
+    return v;
+  }
+
+  // ---- YAML ----
+  const YAML_RESERVED = /^(?:true|false|yes|no|on|off|y|n|null|~)$/i;
+  const YAML_NUMLIKE = /^[-+]?(?:\.?\d|0x|0o|\.inf$|\.nan$)/i;
+  function yamlStr(s) {
+    if (s === '' || YAML_RESERVED.test(s) || YAML_NUMLIKE.test(s) || /^[\s\-?:,\[\]{}#&*!|>'"%@`]/.test(s) ||
+        /\s$/.test(s) || /[\u0000-\u001f\u007f\u2028\u2029]/.test(s) || /: |:$| #/.test(s)) return JSON.stringify(s);
+    return s;
+  }
+  function toYAML(root, step = 2) {
+    step = Math.max(1, step);
+    const ind = ' '.repeat(step);
+    const dash = '-' + ' '.repeat(Math.max(1, step - 1));
+    const nonEmpty = v => (Array.isArray(v) && v.length > 0) || (v instanceof Map && v.size > 0);
+    const scalar = v => v === null ? 'null' : v === true ? 'true' : v === false ? 'false' : v instanceof JNum ? v.raw
+      : Array.isArray(v) ? '[]' : v instanceof Map ? '{}' : yamlStr(v);
+    const lines = [];
+    const walk = (v, pad) => {
+      if (Array.isArray(v)) {
+        for (const item of v) {
+          if (nonEmpty(item)) { const at = lines.length; walk(item, pad + ind); lines[at] = pad + dash + lines[at].slice(pad.length + ind.length); }
+          else lines.push(pad + dash + scalar(item));
+        }
+      } else {
+        for (const [k, x] of v) {
+          if (nonEmpty(x)) { lines.push(pad + yamlStr(k) + ':'); walk(x, pad + ind); }
+          else lines.push(pad + yamlStr(k) + ': ' + scalar(x));
+        }
+      }
+    };
+    if (!nonEmpty(root)) return scalar(root) + '\n';
+    walk(root, '');
+    return lines.join('\n') + '\n';
+  }
+
+  // ---- CSV ----
+  function flattenInto(m, prefix, out) {
+    for (const [k, v] of m) {
+      const key = prefix ? prefix + '.' + k : k;
+      if (v instanceof Map && v.size) flattenInto(v, key, out); else out.set(key, v);
+    }
+  }
+  function toCSV(root) {
+    let rows;
+    if (Array.isArray(root)) rows = root;
+    else if (root instanceof Map) rows = [root];
+    else throw new ConvertError('csvScalar');
+    if (!rows.length) return '';
+    const cols = [], seen = new Set();
+    const flatRows = rows.map(r => {
+      const flat = new Map();
+      if (r instanceof Map) flattenInto(r, '', flat);
+      else if (Array.isArray(r)) r.forEach((x, k) => flat.set(String(k), x));
+      else flat.set('value', r);
+      for (const k of flat.keys()) if (!seen.has(k)) { seen.add(k); cols.push(k); }
+      return flat;
+    });
+    const cell = v => v === undefined || v === null ? '' : v instanceof JNum ? v.raw : typeof v === 'string' ? v
+      : typeof v === 'boolean' ? String(v) : serialize(v, '');
+    const esc = s => /[",\r\n]|^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    const lines = [cols.map(esc).join(',')];
+    for (const f of flatRows) lines.push(cols.map(c => esc(cell(f.get(c)))).join(','));
+    return lines.join('\n') + '\n';
+  }
+
+  // ---- XML ----
+  function toXML(root, indent = '  ') {
+    const nl = indent ? '\n' : '';
+    const out = ['<?xml version="1.0" encoding="UTF-8"?>'];
+    const tag = k => {
+      let s = String(k).replace(/[^\p{L}\p{N}_.\-]/gu, '_');
+      if (!/^[\p{L}_]/u.test(s)) s = '_' + s;
+      return s;
+    };
+    const esc = s => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+      .replace(/[&<>]/g, c => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'));
+    const el = (name, v, pad) => {
+      if (v === null) { out.push(pad + '<' + name + '/>'); return; }
+      if (isContainer(v)) {
+        if (Array.isArray(v) ? !v.length : !v.size) { out.push(pad + '<' + name + '/>'); return; }
+        out.push(pad + '<' + name + '>');
+        if (Array.isArray(v)) for (const x of v) el('item', x, pad + indent);
+        else for (const [k, x] of v) el(tag(k), x, pad + indent);
+        out.push(pad + '</' + name + '>');
+        return;
+      }
+      out.push(pad + '<' + name + '>' + esc(v instanceof JNum ? v.raw : String(v)) + '</' + name + '>');
+    };
+    el('root', root, '');
+    return out.join(nl) + nl;
+  }
+
+  // ---- helpers ----
+  function stats(v) {
+    let keys = 0, items = 0, depth = 0;
+    const stack = isContainer(v) ? [[v, 1]] : [];
+    while (stack.length) {
+      const [x, d] = stack.pop();
+      if (d > depth) depth = d;
+      const children = x instanceof Map ? (keys += x.size, x.values()) : (items += x.length, x);
+      for (const c of children) if (isContainer(c)) stack.push([c, d + 1]);
+    }
+    return { keys, items, depth };
+  }
+
+  const escapeHTML = s => s.replace(/[&<>"]/g, c => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'));
+  const HL = /("(?:[^"\\\n]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false)\b|\b(null)\b|([{}\[\]])/g;
+  function highlightJSON(s) {
+    let out = '', last = 0, m;
+    HL.lastIndex = 0;
+    while ((m = HL.exec(s))) {
+      if (m.index > last) out += escapeHTML(s.slice(last, m.index));
+      if (m[1] !== undefined) out += m[2] !== undefined
+        ? '<span class="k">' + escapeHTML(m[1]) + '</span>' + m[2]
+        : '<span class="s">' + escapeHTML(m[1]) + '</span>';
+      else if (m[3] !== undefined) out += '<span class="n">' + m[3] + '</span>';
+      else if (m[4] !== undefined) out += '<span class="b">' + m[4] + '</span>';
+      else if (m[5] !== undefined) out += '<span class="nl">null</span>';
+      else out += '<span class="p">' + m[6] + '</span>';
+      last = HL.lastIndex;
+    }
+    return out + escapeHTML(s.slice(last));
+  }
+
+  function lineCol(text, pos) {
+    let line = 1, last = -1, k = text.indexOf('\n');
+    while (k !== -1 && k < pos) { line++; last = k; k = text.indexOf('\n', k + 1); }
+    return { line, col: pos - last };
+  }
+
+  function byteLength(s) {
+    let b = 0;
+    for (let k = 0; k < s.length; k++) {
+      const c = s.charCodeAt(k);
+      if (c < 0x80) b += 1;
+      else if (c < 0x800) b += 2;
+      else if (c >= 0xD800 && c <= 0xDBFF && k + 1 < s.length) { b += 4; k++; }
+      else b += 3;
+    }
+    return b;
+  }
+
+  const childPath = (parent, key) => /^[A-Za-z_$][\w$]*$/.test(key) ? parent + '.' + key : parent + '[' + JSON.stringify(key) + ']';
+
+  return {
+    JNum, ParseError, ConvertError,
+    parse: text => run(text, false).value,
+    repair: text => run(text, true),
+    serialize, sortDeep, toYAML, toCSV, toXML, stats, highlightJSON, escapeHTML, lineCol, byteLength, childPath
+  };
+})();
+if (typeof module !== 'undefined') module.exports = JSONTool;
+</script>
+
+<!-- ===================== UI ===================== -->
+<script>
+(() => {
+'use strict';
+const T = JSONTool;
+const $ = id => document.getElementById(id);
+
+const I18N = {
+  ar: {
+    title: 'منسّق JSON',
+    tagline: 'نسّق، تحقّق، أصلح، رتّب وحوّل JSON — كل المعالجة تتم محلياً داخل متصفحك.',
+    theme: 'تبديل الوضع الفاتح/الداكن',
+    input: 'المدخلات', sample: 'مثال', brokenSample: 'مثال معطوب', upload: 'فتح ملف', clear: 'مسح',
+    placeholder: 'الصق JSON هنا، أو اسحب ملفاً وأفلته، أو اضغط «مثال»…',
+    dropHere: 'أفلت الملف لفتحه',
+    format: 'تنسيق', minify: 'ضغط', repair: 'إصلاح',
+    indent: 'المسافة البادئة', spaces2: 'مسافتان', spaces3: '3 مسافات', spaces4: '4 مسافات', sortKeys: 'ترتيب المفاتيح أبجدياً',
+    text: 'نص', tree: 'شجرة', table: 'جدول', convertTo: 'الصيغة', copy: 'نسخ', download: 'تحميل',
+    expandAll: 'توسيع الكل', collapseAll: 'طي الكل',
+    waiting: 'في انتظار JSON', path: 'المسار:',
+    local: 'معالجة محلية بالكامل — لا يتم رفع أي بيانات', kFormat: 'تنسيق', kMinify: 'ضغط',
+    valid: '✓ JSON صالح', invalid: '✕ JSON غير صالح', pressFormat: 'ملف كبير — اضغط «تنسيق»',
+    size: 'الحجم', lines: 'الأسطر', depth: 'العمق', keys: 'المفاتيح', items: 'العناصر',
+    keysN: '{n} مفتاح', itemsN: '{n} عنصر', showMore: 'عرض {n} إضافية…',
+    key: 'المفتاح', value: 'القيمة',
+    tableScalar: 'عرض الجدول يحتاج مصفوفة أو كائن.', tableEmpty: 'لا توجد بيانات لعرضها.',
+    rowsShown: 'معروض {shown} من {total} صف',
+    csvScalar: 'التحويل إلى CSV يحتاج أن تكون البيانات مصفوفة أو كائناً.',
+    copied: 'تم النسخ ✓', nothingToCopy: 'لا توجد نتيجة لنسخها', fileLoaded: 'تم فتح الملف: {name}', fileError: 'تعذّرت قراءة الملف',
+    lineCol: 'خطأ في السطر {line}، العمود {col}', gotoError: 'اذهب إلى الخطأ', repairNow: 'إصلاح تلقائي',
+    repairHint: 'زر «إصلاح» يستطيع غالباً معالجة هذا الخطأ.',
+    repairedTitle: 'تم الإصلاح ✓', fixesApplied: 'التعديلات التي تمت:', undo: 'تراجع', dismiss: 'إغلاق',
+    alreadyValid: 'الـ JSON صالح بالفعل — لا يحتاج إصلاحاً', repairFailed: 'تعذّر إصلاح هذا النص', emptyInput: 'الصق JSON أولاً',
+    undone: 'تمت استعادة النص الأصلي',
+    fix_comments: 'حذف التعليقات', fix_quotes: 'تحويل علامات التنصيص إلى مزدوجة', fix_unquoted: 'إضافة علامات تنصيص للمفاتيح/النصوص',
+    fix_trailing: 'حذف الفواصل الزائدة', fix_commas: 'إصلاح الفواصل الناقصة أو المكررة', fix_constants: 'تحويل True/False/None وأمثالها',
+    fix_truncated: 'إغلاق المستند المقطوع', fix_brackets: 'إصلاح الأقواس غير المتطابقة', fix_colon: 'إضافة النقطتين الناقصتين',
+    fix_junk: 'حذف رموز غير صالحة', fix_multiple: 'دمج عدة قيم في مصفوفة', fix_ctrl: 'تهريب أحرف التحكم داخل النصوص',
+    fix_escapes: 'إصلاح تسلسلات الهروب', fix_numbers: 'توحيد صيغ الأرقام', fix_jsonp: 'إزالة غلاف JSONP',
+    fix_stringified: 'فك JSON المحوّل إلى نص',
+    err_eof: 'نهاية غير متوقعة — يبدو أن هناك قوساً أو قيمة ناقصة',
+    err_eofString: 'نص غير مغلق — تنقصه علامة التنصيص " الختامية',
+    err_badEscape: 'تسلسل هروب غير صالح بعد الشرطة المائلة \\',
+    err_ctrlChar: 'حرف تحكم (مثل سطر جديد أو Tab) غير مسموح داخل النص — استخدم \\n أو \\t',
+    err_badNumber: 'رقم غير صالح',
+    err_unexpected: 'حرف غير متوقع {ch}',
+    err_unquoted: 'نص بدون علامات تنصيص «{word}» — يجب وضع النصوص بين "…"',
+    err_badLiteral: '«{word}» غير مسموح في JSON — استخدم true أو false أو null بحروف صغيرة',
+    err_singleQuote: 'يجب استخدام علامات التنصيص المزدوجة " بدلاً من المفردة \'',
+    err_comment: 'التعليقات غير مسموحة في JSON',
+    err_expectedKey: 'متوقع اسم مفتاح بين علامتي تنصيص مزدوجتين "…"',
+    err_expectedColon: 'متوقع ":" بعد اسم المفتاح',
+    err_expectedCommaObj: 'متوقع "," أو "}" بعد القيمة',
+    err_expectedCommaArr: 'متوقع "," أو "]" بعد العنصر',
+    err_trailingComma: 'فاصلة زائدة قبل القوس الختامي',
+    err_trailingData: 'يوجد محتوى إضافي بعد نهاية الـ JSON',
+    err_tooDeep: 'التداخل عميق جداً ولا يمكن معالجته'
+  },
+  en: {
+    title: 'JSON Formatter',
+    tagline: 'Format, validate, repair, sort and convert JSON — processed locally in your browser.',
+    theme: 'Toggle light/dark mode',
+    input: 'Input', sample: 'Sample', brokenSample: 'Broken sample', upload: 'Open file', clear: 'Clear',
+    placeholder: 'Paste JSON here, drop a file, or click “Sample”…',
+    dropHere: 'Drop the file to open it',
+    format: 'Format', minify: 'Minify', repair: 'Repair',
+    indent: 'Indent', spaces2: '2 spaces', spaces3: '3 spaces', spaces4: '4 spaces', sortKeys: 'Sort keys',
+    text: 'Text', tree: 'Tree', table: 'Table', convertTo: 'Format', copy: 'Copy', download: 'Download',
+    expandAll: 'Expand all', collapseAll: 'Collapse all',
+    waiting: 'Waiting for JSON', path: 'Path:',
+    local: 'Processed locally — nothing is uploaded', kFormat: 'format', kMinify: 'minify',
+    valid: '✓ Valid JSON', invalid: '✕ Invalid JSON', pressFormat: 'Large input — press Format',
+    size: 'Size', lines: 'Lines', depth: 'Depth', keys: 'Keys', items: 'Items',
+    keysN: '{n} keys', itemsN: '{n} items', showMore: 'Show {n} more…',
+    key: 'Key', value: 'Value',
+    tableScalar: 'Table view needs an array or an object.', tableEmpty: 'Nothing to show.',
+    rowsShown: 'Showing {shown} of {total} rows',
+    csvScalar: 'CSV conversion needs an array or an object at the root.',
+    copied: 'Copied ✓', nothingToCopy: 'Nothing to copy yet', fileLoaded: 'Opened: {name}', fileError: 'Could not read the file',
+    lineCol: 'Error at line {line}, column {col}', gotoError: 'Go to error', repairNow: 'Auto repair',
+    repairHint: 'The Repair button can usually fix this.',
+    repairedTitle: 'Repaired ✓', fixesApplied: 'Changes made:', undo: 'Undo', dismiss: 'Dismiss',
+    alreadyValid: 'JSON is already valid — nothing to repair', repairFailed: 'Could not repair this input', emptyInput: 'Paste some JSON first',
+    undone: 'Original text restored',
+    fix_comments: 'removed comments', fix_quotes: 'converted quotes to double quotes', fix_unquoted: 'quoted bare keys/values',
+    fix_trailing: 'removed trailing commas', fix_commas: 'fixed missing/extra commas', fix_constants: 'converted True/False/None etc.',
+    fix_truncated: 'closed truncated document', fix_brackets: 'fixed mismatched brackets', fix_colon: 'added missing colons',
+    fix_junk: 'removed invalid characters', fix_multiple: 'wrapped multiple values in an array', fix_ctrl: 'escaped control characters',
+    fix_escapes: 'fixed invalid escapes', fix_numbers: 'normalized numbers', fix_jsonp: 'removed JSONP wrapper',
+    fix_stringified: 'unwrapped stringified JSON',
+    err_eof: 'Unexpected end of input — a bracket or value seems to be missing',
+    err_eofString: 'Unterminated string — missing closing "',
+    err_badEscape: 'Invalid escape sequence after backslash \\',
+    err_ctrlChar: 'Control character (e.g. line break or tab) not allowed inside a string — use \\n or \\t',
+    err_badNumber: 'Invalid number',
+    err_unexpected: 'Unexpected character {ch}',
+    err_unquoted: 'Unquoted text “{word}” — strings must be wrapped in "…"',
+    err_badLiteral: '“{word}” is not valid JSON — use lowercase true, false or null',
+    err_singleQuote: "Strings must use double quotes \" instead of single quotes '",
+    err_comment: 'Comments are not allowed in JSON',
+    err_expectedKey: 'Expected a property name in double quotes "…"',
+    err_expectedColon: 'Expected ":" after property name',
+    err_expectedCommaObj: 'Expected "," or "}" after property value',
+    err_expectedCommaArr: 'Expected "," or "]" after array element',
+    err_trailingComma: 'Trailing comma before closing bracket',
+    err_trailingData: 'Unexpected content after the end of JSON',
+    err_tooDeep: 'Nesting is too deep to process'
+  }
+};
+
+const SAMPLE = '{"store":"Json Converter","version":2.1,"active":true,"owner":null,"tags":["json","formatter","tools"],"address":{"city":"Cairo","country":"Egypt","geo":{"lat":30.0444,"lng":31.2357}},"products":[{"id":1,"name":"Keyboard","price":49.99,"inStock":true},{"id":2,"name":"Mouse","price":19.5,"inStock":false},{"id":3,"name":"Monitor","price":189,"inStock":true,"specs":{"size":"27 inch","resolution":"2560x1440"}}],"orderId":12345678901234567890,"notes":"مرحباً بك 👋"}';
+const BROKEN = `// Broken JSON — press "Repair"
+{
+  name: 'Json Converter',
+  'version': 2.1,
+  active: True,
+  owner: None,
+  tags: ['json', 'formatter', 'tools',],
+  /* nested object */
+  address: {city: "Cairo", country: "Egypt",},
+  products: [
+    {id: 1, name: "Keyboard", price: 49.99},
+    {id: 2, name: "Mouse", price: 19.5
+`;
+
+const LIVE_LIMIT = 1_500_000;      // auto-validate while typing below this size
+const HIGHLIGHT_LIMIT = 1_000_000; // syntax-highlight output below this size
+const TREE_CHUNK = 200, TABLE_CHUNK = 500, MAX_COLS = 200;
+
+const store = {
+  get(k) { try { return localStorage.getItem('jsonfmt.' + k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('jsonfmt.' + k, v); } catch (e) { /* ignore */ } }
+};
+
+const state = {
+  lang: store.get('lang') || 'ar',
+  view: ['text', 'tree', 'table'].includes(store.get('view')) ? store.get('view') : 'text',
+  indent: ['2', '3', '4', 'tab'].includes(store.get('indent')) ? store.get('indent') : '2',
+  sort: store.get('sort') === '1',
+  mode: 'format', fmt: 'json',
+  data: undefined, shown: undefined, st: null, output: '', outLines: 0, inBytes: 0, convertError: null,
+  error: null, notice: null, undo: null, status: 'idle', fileName: null,
+  textDirty: false, treeDirty: false, tableDirty: false, openDepth: 2
+};
+
+const els = {
+  input: $('input'), inGutter: $('inGutter'), inStatus: $('inStatus'), notice: $('notice'), drop: $('dropOverlay'),
+  inputPanel: $('inputPanel'), outputPanel: $('outputPanel'), outText: $('outText'), outGutter: $('outGutter'),
+  textView: $('textView'), treeView: $('treeView'), tree: $('tree'), tableView: $('tableView'), placeholder: $('placeholder'),
+  stats: $('stats'), pathBar: $('pathBar'), pathText: $('pathText'), toast: $('toast'),
+  indentSel: $('indentSel'), sortChk: $('sortChk'), fmtSel: $('fmtSel'), fileInput: $('fileInput')
+};
+
+// ---------- small helpers ----------
+const t = (key, vars) => {
+  let s = I18N[state.lang][key] ?? I18N.en[key] ?? key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+  return s;
+};
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const btn = (label, cls, onClick) => { const b = h('button', cls, label); b.type = 'button'; b.addEventListener('click', onClick); return b; };
+const num = n => Number(n).toLocaleString('en-US');
+const fmtBytes = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
+const indentStr = () => state.indent === 'tab' ? '\t' : ' '.repeat(+state.indent);
+const lineNumbers = n => { const a = new Array(n); for (let k = 0; k < n; k++) a[k] = k + 1; return a.join('\n'); };
+
+let toastTimer;
+function toast(msg, ms = 2200) {
+  els.toast.textContent = msg;
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove('show'), ms);
+}
+
+// ---------- i18n / theme ----------
+function applyI18n() {
+  const root = document.documentElement;
+  root.lang = state.lang;
+  root.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); el.setAttribute('aria-label', el.title); });
+  $('langBtn').textContent = state.lang === 'ar' ? 'English' : 'العربية';
+}
+const darkMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : { matches: false };
+function applyTheme() {
+  const th = store.get('theme');
+  if (th === 'light' || th === 'dark') document.documentElement.dataset.theme = th;
+  else delete document.documentElement.dataset.theme;
+}
+
+// ---------- input gutter ----------
+let gutterLines = 0;
+function updateGutter() {
+  const s = els.input.value;
+  let n = 1;
+  for (let k = s.indexOf('\n'); k !== -1; k = s.indexOf('\n', k + 1)) n++;
+  if (n !== gutterLines) { gutterLines = n; els.inGutter.textContent = lineNumbers(Math.min(n, 500000)); }
+  els.inGutter.scrollTop = els.input.scrollTop;
+}
+function setInput(text) {
+  els.input.value = text;
+  state.undo = null;
+  state.notice = null;
+  els.input.scrollTop = 0;
+  updateGutter();
+}
+
+// ---------- status / notices ----------
+function setStatus(kind) {
+  state.status = kind;
+  const b = els.inStatus;
+  b.className = 'badge';
+  if (kind === 'idle') { b.hidden = true; return; }
+  b.hidden = false;
+  if (kind === 'valid') { b.classList.add('ok'); b.textContent = t('valid'); }
+  else if (kind === 'invalid') { b.classList.add('err'); b.textContent = t('invalid'); }
+  else b.textContent = t('pressFormat');
+}
+
+function renderNotice() {
+  const box = els.notice;
+  box.textContent = '';
+  box.className = 'notice';
+  if (state.error) {
+    const { e, text } = state.error;
+    box.classList.add('err');
+    box.hidden = false;
+    if (e.code === 'tooDeep') { box.append(h('div', 'n-title', t('err_tooDeep'))); return; }
+    const { line, col } = T.lineCol(text, e.pos);
+    box.append(h('div', 'n-title', t('lineCol', { line: num(line), col: num(col) })));
+    box.append(h('div', 'n-msg', t('err_' + e.code, e.info)));
+    box.append(h('pre', '', snippet(text, e.pos, line)));
+    const actions = h('div', 'n-actions');
+    actions.append(btn(t('gotoError'), 'sm', () => gotoPos(e.pos, line)), btn(t('repairNow'), 'sm primary', doRepair), h('span', 'n-hint', t('repairHint')));
+    box.append(actions);
+    return;
+  }
+  if (state.notice) {
+    box.classList.add('ok');
+    box.hidden = false;
+    const head = h('div', 'n-head');
+    head.append(h('div', 'n-title', t('repairedTitle')), btn('×', 'ghost xs', () => { state.notice = null; renderNotice(); }));
+    box.append(head);
+    const list = state.notice.fixes.map(f => t('fix_' + f)).join(state.lang === 'ar' ? '، ' : ', ');
+    box.append(h('div', 'n-msg', t('fixesApplied') + ' ' + (list || '—')));
+    if (state.undo !== null) {
+      const actions = h('div', 'n-actions');
+      actions.append(btn(t('undo'), 'sm', doUndo));
+      box.append(actions);
+    }
+    return;
+  }
+  box.hidden = true;
+}
+
+function snippet(text, pos, line) {
+  const ls = text.lastIndexOf('\n', pos - 1) + 1;
+  let le = text.indexOf('\n', pos);
+  if (le < 0) le = text.length;
+  const prevStart = ls > 0 ? text.lastIndexOf('\n', ls - 2) + 1 : -1;
+  const W = 60;
+  let caret = pos - ls;
+  const cut = caret > W ? caret - W : 0;
+  const clip = s => {
+    s = s.replace(/\r$/, '').replace(/\t/g, ' ');
+    let r = s.slice(cut, cut + W * 2);
+    if (cut) r = '…' + r;
+    if (s.length > cut + W * 2) r += '…';
+    return r;
+  };
+  caret = caret - cut + (cut ? 1 : 0);
+  const w = String(line).length;
+  const pad = s => String(s).padStart(w, ' ');
+  const rows = [];
+  if (prevStart >= 0) rows.push(pad(line - 1) + ' | ' + clip(text.slice(prevStart, ls - 1)));
+  rows.push(pad(line) + ' | ' + clip(text.slice(ls, le)));
+  rows.push(' '.repeat(w) + ' | ' + ' '.repeat(Math.max(0, caret)) + '^');
+  return rows.join('\n');
+}
+
+function gotoPos(pos, line) {
+  const ta = els.input;
+  ta.focus();
+  ta.setSelectionRange(pos, Math.min(pos + 1, ta.value.length));
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 20;
+  ta.scrollTop = Math.max(0, (line - 1) * lh - ta.clientHeight / 3);
+  els.inGutter.scrollTop = ta.scrollTop;
+}
+
+// ---------- main pipeline ----------
+function processInput(action) {
+  if (action) state.mode = action;
+  const text = els.input.value;
+  if (!text.trim()) {
+    state.data = state.shown = undefined;
+    state.error = null;
+    renderNotice();
+    setStatus('idle');
+    els.outputPanel.classList.remove('stale');
+    renderOutput();
+    return false;
+  }
+  let data;
+  try { data = T.parse(text); }
+  catch (e) {
+    if (!(e instanceof T.ParseError) && !(e instanceof RangeError)) throw e;
+    state.error = { e: e instanceof RangeError ? new T.ParseError('tooDeep', 0) : e, text };
+    renderNotice();
+    setStatus('invalid');
+    if (state.shown !== undefined) els.outputPanel.classList.add('stale');
+    return false;
+  }
+  state.error = null;
+  renderNotice();
+  setStatus('valid');
+  els.outputPanel.classList.remove('stale');
+  state.data = data;
+  state.inBytes = T.byteLength(text);
+  updateShown();
+  return true;
+}
+
+function updateShown() {
+  state.shown = state.sort ? T.sortDeep(state.data) : state.data;
+  state.st = T.stats(state.shown);
+  state.treeDirty = state.tableDirty = true;
+  renderOutput();
+}
+
+function convert() {
+  const minify = state.mode === 'minify';
+  switch (state.fmt) {
+    case 'yaml': return T.toYAML(state.shown, state.indent === 'tab' ? 2 : +state.indent);
+    case 'csv': return T.toCSV(state.shown);
+    case 'xml': return T.toXML(state.shown, minify ? '' : indentStr());
+    default: return T.serialize(state.shown, minify ? '' : indentStr());
+  }
+}
+
+function renderOutput() {
+  const has = state.shown !== undefined;
+  els.placeholder.hidden = has;
+  if (!has) {
+    state.output = '';
+    els.outText.textContent = '';
+    els.outGutter.textContent = '';
+    els.tree.textContent = '';
+    els.tableView.textContent = '';
+    els.stats.textContent = '';
+    els.pathBar.hidden = true;
+    state.textDirty = state.treeDirty = state.tableDirty = false;
+    return;
+  }
+  state.convertError = null;
+  try { state.output = convert(); }
+  catch (e) {
+    if (!(e instanceof T.ConvertError)) throw e;
+    state.output = '';
+    state.convertError = e.code;
+  }
+  let lines = state.output ? 1 : 0;
+  for (let k = state.output.indexOf('\n'); k !== -1; k = state.output.indexOf('\n', k + 1)) lines++;
+  if (state.output.endsWith('\n')) lines--;
+  state.outLines = lines;
+  state.textDirty = true;
+  renderActiveView();
+  renderStats();
+}
+
+function renderActiveView() {
+  if (state.shown === undefined) return;
+  if (state.view === 'text' && state.textDirty) renderText();
+  else if (state.view === 'tree' && state.treeDirty) buildTree();
+  else if (state.view === 'table' && state.tableDirty) buildTable();
+}
+
+function renderText() {
+  state.textDirty = false;
+  const out = els.outText;
+  out.classList.toggle('muted', !!state.convertError);
+  if (state.convertError) {
+    out.textContent = t(state.convertError);
+    els.outGutter.textContent = '';
+    els.textView.classList.remove('wrap');
+    return;
+  }
+  const s = state.output;
+  if (state.fmt === 'json' && s.length <= HIGHLIGHT_LIMIT) out.innerHTML = T.highlightJSON(s);
+  else out.textContent = s;
+  els.textView.classList.toggle('wrap', state.mode === 'minify' && (state.fmt === 'json' || state.fmt === 'xml'));
+  els.outGutter.textContent = lineNumbers(Math.min(Math.max(state.outLines, 1), 500000));
+  els.textView.scrollTop = 0;
+}
+
+function renderStats() {
+  const box = els.stats;
+  box.textContent = '';
+  if (state.shown === undefined) return;
+  const item = (label, value) => { const s = h('span', '', label + ': '); s.append(h('b', '', value)); box.append(s); };
+  const outBytes = state.output ? T.byteLength(state.output) : 0;
+  item(t('size'), fmtBytes(state.inBytes) + (outBytes ? ' → ' + fmtBytes(outBytes) : ''));
+  if (state.output) item(t('lines'), num(state.outLines));
+  item(t('depth'), num(state.st.depth));
+  item(t('keys'), num(state.st.keys));
+  item(t('items'), num(state.st.items));
+}
+
+// ---------- tree view ----------
+let treeBudget = 0;
+function buildTree() {
+  state.treeDirty = false;
+  els.tree.textContent = '';
+  treeBudget = 0;
+  els.tree.append(treeNode(null, state.shown, '$', 0, false));
+}
+function valueEl(v) {
+  if (v === null) return h('span', 'nl', 'null');
+  if (v === true || v === false) return h('span', 'b', String(v));
+  if (v instanceof T.JNum) return h('span', 'n', v.raw);
+  if (Array.isArray(v)) return h('span', 'p', '[]');
+  if (v instanceof Map) return h('span', 'p', '{}');
+  return h('span', 's', JSON.stringify(v));
+}
+function keyEl(key, isIndex) {
+  const f = document.createDocumentFragment();
+  f.append(h('span', isIndex ? 'ik' : 'k', String(key)), h('span', 'p', ': '));
+  return f;
+}
+function treeNode(key, val, path, depth, isIndex) {
+  const isArr = Array.isArray(val);
+  const count = isArr ? val.length : val instanceof Map ? val.size : 0;
+  if (count === 0) {
+    const row = h('div', 'tl');
+    row.dataset.path = path;
+    if (key !== null) row.append(keyEl(key, isIndex));
+    row.append(valueEl(val));
+    return row;
+  }
+  const d = document.createElement('details');
+  const s = document.createElement('summary');
+  s.dataset.path = path;
+  if (key !== null) s.append(keyEl(key, isIndex));
+  s.append(h('span', 'p', isArr ? '[' : '{'), h('span', 'p ell', ' … ' + (isArr ? ']' : '}')),
+    h('span', 'cnt', t(isArr ? 'itemsN' : 'keysN', { n: num(count) })));
+  d.append(s);
+  d._val = val; d._path = path; d._depth = depth;
+  d.addEventListener('toggle', () => { if (d.open && !d._filled) fillNode(d); });
+  if (depth < state.openDepth && treeBudget < 3000) { d.open = true; fillNode(d); }
+  return d;
+}
+function fillNode(d) {
+  d._filled = true;
+  const isArr = Array.isArray(d._val);
+  const entries = isArr ? d._val : Array.from(d._val);
+  const wrap = h('div', 'tc');
+  let shown = 0;
+  const more = () => {
+    const frag = document.createDocumentFragment();
+    const end = Math.min(entries.length, shown + TREE_CHUNK);
+    for (let k = shown; k < end; k++) {
+      treeBudget++;
+      if (isArr) frag.append(treeNode(k, entries[k], d._path + '[' + k + ']', d._depth + 1, true));
+      else frag.append(treeNode(entries[k][0], entries[k][1], T.childPath(d._path, entries[k][0]), d._depth + 1, false));
+    }
+    shown = end;
+    if (shown < entries.length) {
+      const b = btn(t('showMore', { n: num(Math.min(TREE_CHUNK, entries.length - shown)) }), 'ghost xs more', () => { b.remove(); more(); });
+      frag.append(b);
+    }
+    wrap.append(frag);
+  };
+  more();
+  d.append(wrap, h('div', 'p close', isArr ? ']' : '}'));
+}
+
+// ---------- table view ----------
+const VALUE_COL = Symbol('value');
+function cellEl(v) {
+  const td = h('td');
+  if (v === undefined) return td;
+  if (v === null) { td.className = 'nl'; td.textContent = 'null'; }
+  else if (v === true || v === false) { td.className = 'b'; td.textContent = String(v); }
+  else if (v instanceof T.JNum) { td.className = 'n'; td.textContent = v.raw; td.style.textAlign = 'right'; }
+  else if (typeof v === 'string') { td.textContent = v; if (v.length > 60) td.title = v.slice(0, 1000); }
+  else {
+    const s = T.serialize(v, '');
+    td.className = 'nested';
+    td.textContent = s.length > 120 ? s.slice(0, 120) + '…' : s;
+    td.title = s.slice(0, 1000);
+  }
+  return td;
+}
+function buildTable() {
+  state.tableDirty = false;
+  const host = els.tableView;
+  host.textContent = '';
+  const data = state.shown;
+  if (!Array.isArray(data) && !(data instanceof Map)) { host.append(h('div', 'table-msg', t('tableScalar'))); return; }
+  const isArr = Array.isArray(data);
+  const rows = isArr ? data.map((v, k) => [k, v]) : Array.from(data);
+  if (!rows.length) { host.append(h('div', 'table-msg', t('tableEmpty'))); return; }
+
+  const allArr = rows.every(r => Array.isArray(r[1]));
+  let cols = [];
+  if (allArr) {
+    let max = 0;
+    for (const r of rows) if (r[1].length > max) max = r[1].length;
+    cols = Array.from({ length: Math.min(max, MAX_COLS) }, (_, k) => k);
+  } else {
+    const seen = new Set();
+    let other = false;
+    for (const [, v] of rows) {
+      if (v instanceof Map) { for (const k of v.keys()) if (!seen.has(k) && cols.length < MAX_COLS) { seen.add(k); cols.push(k); } }
+      else other = true;
+    }
+    if (other) cols.push(VALUE_COL);
+  }
+  const get = (v, c) => allArr ? v[c] : c === VALUE_COL ? (v instanceof Map ? undefined : v) : (v instanceof Map && v.has(c) ? v.get(c) : undefined);
+
+  const table = h('table');
+  const thead = h('thead'), hr = h('tr');
+  hr.append(h('th', 'idx', isArr ? '#' : t('key')));
+  for (const c of cols) hr.append(h('th', '', c === VALUE_COL ? t('value') : String(c)));
+  thead.append(hr);
+  const tbody = h('tbody');
+  table.append(thead, tbody);
+  host.append(table);
+
+  let shown = 0;
+  let moreRow = null;
+  const more = () => {
+    if (moreRow) moreRow.remove();
+    const frag = document.createDocumentFragment();
+    const end = Math.min(rows.length, shown + TABLE_CHUNK);
+    for (let k = shown; k < end; k++) {
+      const [label, v] = rows[k];
+      const tr = h('tr');
+      tr.append(h('td', 'idx', String(label)));
+      for (const c of cols) tr.append(cellEl(get(v, c)));
+      frag.append(tr);
+    }
+    shown = end;
+    if (shown < rows.length) {
+      moreRow = h('tr');
+      const td = h('td');
+      td.colSpan = cols.length + 1;
+      td.append(h('span', 'n-hint', t('rowsShown', { shown: num(shown), total: num(rows.length) }) + '  '),
+        btn(t('showMore', { n: num(Math.min(TABLE_CHUNK, rows.length - shown)) }), 'ghost xs', more));
+      moreRow.append(td);
+      frag.append(moreRow);
+    }
+    tbody.append(frag);
+  };
+  more();
+}
+
+// ---------- views ----------
+function switchView(v) {
+  state.view = v;
+  store.set('view', v);
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  els.textView.hidden = v !== 'text';
+  els.treeView.hidden = v !== 'tree';
+  els.tableView.hidden = v !== 'table';
+  renderActiveView();
+}
+function showPath(p) {
+  els.pathText.textContent = p;
+  els.pathText.title = p;
+  els.pathBar.hidden = false;
+}
+
+// ---------- actions ----------
+function doRepair() {
+  const text = els.input.value;
+  if (!text.trim()) { toast(t('emptyInput')); els.input.focus(); return; }
+  try { T.parse(text); toast(t('alreadyValid')); processInput(); return; }
+  catch (e) { if (!(e instanceof T.ParseError) && !(e instanceof RangeError)) throw e; }
+  let res;
+  try { res = T.repair(text); }
+  catch (e) { toast(t('repairFailed')); return; }
+  const repaired = T.serialize(res.value, indentStr());
+  els.input.value = repaired;
+  updateGutter();
+  state.undo = text;
+  state.notice = { fixes: res.fixes };
+  processInput(state.mode);
+}
+function doUndo() {
+  if (state.undo === null) return;
+  const text = state.undo;
+  setInput(text);
+  processInput();
+  toast(t('undone'));
+}
+async function copyText(s) {
+  if (!s) { toast(t('nothingToCopy')); return; }
+  try { await navigator.clipboard.writeText(s); }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = s;
+    ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    document.body.append(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  toast(t('copied'));
+}
+function download() {
+  if (!state.output) { toast(t('nothingToCopy')); return; }
+  const ext = { json: state.mode === 'minify' ? 'min.json' : 'json', yaml: 'yaml', csv: 'csv', xml: 'xml' }[state.fmt];
+  const mime = { json: 'application/json', yaml: 'application/yaml', csv: 'text/csv', xml: 'application/xml' }[state.fmt];
+  const body = state.fmt === 'csv' ? '\uFEFF' + state.output : state.output; // BOM so Excel reads UTF-8 (Arabic) correctly
+  const url = URL.createObjectURL(new Blob([body], { type: mime + ';charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (state.fileName || 'formatted') + '.' + ext;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function loadFile(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    setInput(String(r.result));
+    state.fileName = file.name.replace(/\.[^.]+$/, '') || 'data';
+    processInput('format');
+    toast(t('fileLoaded', { name: file.name }));
+  };
+  r.onerror = () => toast(t('fileError'));
+  r.readAsText(file);
+}
+
+// ---------- events ----------
+$('formatBtn').addEventListener('click', () => { if (!els.input.value.trim()) { toast(t('emptyInput')); els.input.focus(); return; } processInput('format'); });
+$('minifyBtn').addEventListener('click', () => { if (!els.input.value.trim()) { toast(t('emptyInput')); els.input.focus(); return; } processInput('minify'); });
+$('repairBtn').addEventListener('click', doRepair);
+$('sampleBtn').addEventListener('click', () => { setInput(SAMPLE); state.fileName = 'sample'; processInput('format'); });
+$('brokenBtn').addEventListener('click', () => { setInput(BROKEN); state.fileName = 'sample'; processInput(); });
+$('openBtn').addEventListener('click', () => els.fileInput.click());
+els.fileInput.addEventListener('change', () => { loadFile(els.fileInput.files[0]); els.fileInput.value = ''; });
+$('clearBtn').addEventListener('click', () => { setInput(''); state.fileName = null; processInput(); els.input.focus(); });
+$('copyBtn').addEventListener('click', () => copyText(state.output));
+$('downloadBtn').addEventListener('click', download);
+$('copyPathBtn').addEventListener('click', () => copyText(els.pathText.textContent));
+$('expandBtn').addEventListener('click', () => { state.openDepth = Infinity; if (state.shown !== undefined) buildTree(); });
+$('collapseBtn').addEventListener('click', () => { state.openDepth = 1; if (state.shown !== undefined) buildTree(); });
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+els.tree.addEventListener('click', e => { const el = e.target.closest('[data-path]'); if (el) showPath(el.dataset.path); });
+
+els.indentSel.addEventListener('change', () => {
+  state.indent = els.indentSel.value;
+  store.set('indent', state.indent);
+  if (state.shown !== undefined) renderOutput();
+});
+els.sortChk.addEventListener('change', () => {
+  state.sort = els.sortChk.checked;
+  store.set('sort', state.sort ? '1' : '0');
+  if (state.data !== undefined) updateShown();
+});
+els.fmtSel.addEventListener('change', () => {
+  state.fmt = els.fmtSel.value;
+  if (state.fmt !== 'json' && state.view !== 'text') switchView('text');
+  if (state.shown !== undefined) renderOutput();
+});
+
+$('langBtn').addEventListener('click', () => {
+  state.lang = state.lang === 'ar' ? 'en' : 'ar';
+  store.set('lang', state.lang);
+  applyI18n();
+  renderNotice();
+  setStatus(state.status);
+  renderStats();
+  if (state.shown !== undefined) { state.textDirty = !!state.convertError || state.textDirty; state.treeDirty = state.tableDirty = true; renderActiveView(); }
+});
+$('themeBtn').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme || (darkMQ.matches ? 'dark' : 'light');
+  store.set('theme', cur === 'dark' ? 'light' : 'dark');
+  applyTheme();
+});
+
+let liveTimer;
+els.input.addEventListener('input', () => {
+  updateGutter();
+  if (state.notice) { state.notice = null; state.undo = null; renderNotice(); }
+  clearTimeout(liveTimer);
+  if (els.input.value.length > LIVE_LIMIT) { setStatus('large'); return; }
+  liveTimer = setTimeout(() => processInput(), 300);
+});
+els.input.addEventListener('scroll', () => { els.inGutter.scrollTop = els.input.scrollTop; });
+els.input.addEventListener('keydown', e => {
+  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    const ins = state.indent === 'tab' ? '\t' : '  ';
+    if (!document.execCommand('insertText', false, ins)) {
+      els.input.setRangeText(ins, els.input.selectionStart, els.input.selectionEnd, 'end');
+      els.input.dispatchEvent(new Event('input'));
+    }
+  }
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    if (els.input.value.trim()) processInput(e.shiftKey ? 'minify' : 'format');
+  }
+});
+
+// drag & drop
+const hasFiles = e => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+let dragDepth = 0;
+els.inputPanel.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; els.drop.hidden = false; });
+els.inputPanel.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+els.inputPanel.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; els.drop.hidden = true; } });
+els.inputPanel.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  els.drop.hidden = true;
+  loadFile(e.dataTransfer.files[0]);
+});
+window.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', e => { if (hasFiles(e)) e.preventDefault(); });
+
+// ---------- init ----------
+els.indentSel.value = state.indent;
+els.sortChk.checked = state.sort;
+applyTheme();
+applyI18n();
+switchView(state.view);
+updateGutter();
+setStatus('idle');
+renderOutput();
+els.input.focus();
+})();
+</script>
+</body>
+</html>
